@@ -118,6 +118,16 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# 静态文件目录配置
+# 作者: 岑小刚
+# 创建时间: 2024-12-20
+STATICFILES_DIRS = [
+    BASE_DIR / "test1" / "templates" / "test1",
+]
+
+# 生产环境静态文件收集目录
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 

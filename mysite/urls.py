@@ -13,13 +13,22 @@ Class-based views
 Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
+
+作者: 岑小刚
+创建时间: 2024-12-20
+描述: 添加静态文件支持
 """
 from django.contrib import admin
 from django.urls import path, include
+from django.conf import settings
+from django.conf.urls.static import static
 
 urlpatterns = [
     path('', include('test1.urls')),
     path('admin/', admin.site.urls),
 ]
 
-# ce'shi
+# 开发环境下的静态文件服务
+# 作者: 岑小刚
+if settings.DEBUG:
+    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATICFILES_DIRS[0])
