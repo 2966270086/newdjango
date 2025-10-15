@@ -11,8 +11,9 @@ class ScrollDetection {
         this.autoLoadEnabled = true;
         this.postCount = 0;
         this.loadedPosts = [];
-        this.scrollThreshold = 200; // 距离底部多少像素时开始加载
+        this.scrollThreshold = 50; // 进一步降低阈值以确保触发
         this.maxPosts = 100; // 最大帖子数量限制
+        this.observer = null; this.observerInitialized = false; // 初始化observer及标识
         
         this.init();
     }
@@ -22,10 +23,31 @@ class ScrollDetection {
      */
     init() {
         // 等待DOM加载完成
-        document.addEventListener('DOMContentLoaded', () => {
-            this.setupEventListeners();
-            this.loadInitialPosts();
-            this.updateScrollInfo();
+        const self = this;
+document.addEventListener('DOMContentLoaded', () => {
+            self.observer = new IntersectionObserver((entries) => {
+              self.observerInitialized = true;
+              console.log('Observer initialized, watching elements:', entries.length);
+              console.log('滚动事件触发，当前滚动位置:', window.scrollY);
+              console.log('当前视口高度:', window.innerHeight, '文档高度:', document.body.offsetHeight);
+              entries.forEach((entry) => {
+                const postId = entry.target.querySelector('.post-id')?.textContent || '未知';
+                console.log('观察到元素:', postId, '可见性:', entry.isIntersecting, '相交比例:', entry.intersectionRatio);
+                if (entry.isIntersecting && self.autoLoadEnabled && !self.isLoading) {
+              console.log('滚动超出范围，触发加载');
+
+                  console.log('最后一个帖子进入视口（相交比例:', entry.intersectionRatio, '），尝试加载更多');
+                  console.log('当前加载状态:', self.isLoading, '自动加载状态:', self.autoLoadEnabled);
+                  self.checkAndLoadMore();
+                  console.log('触发加载时滚动位置:', window.scrollY);
+                } else if (!entry.isIntersecting) {
+                  console.log('最后一个帖子离开视口，当前相交比例:', entry.intersectionRatio);
+                }
+              });
+            }, { rootMargin: '500px 0px', threshold: [0.1] });
+            self.setupEventListeners();
+            self.loadInitialPosts();
+            self.updateScrollInfo();
         });
     }
 
@@ -33,9 +55,14 @@ class ScrollDetection {
      * 设置事件监听器
      */
     setupEventListeners() {
-        // 滚动事件监听
+
+        // 已在DOMContentLoaded中初始化observer
+
+        // 滚动事件监听（保留用于进度更新）
         window.addEventListener('scroll', this.throttle(() => {
-            this.handleScroll();
+            this.updateScrollInfo();
+            this.updateScrollProgress();
+            this.toggleBackToTopButton();
         }, 100));
 
         // 窗口大小变化监听
@@ -60,6 +87,7 @@ class ScrollDetection {
             
             if (deltaY > 50) { // 向上滑动
                 this.checkAndLoadMore();
+            console.log('滚动位置：', window.scrollY); // 添加调试日志
             }
         });
     }
@@ -85,14 +113,8 @@ class ScrollDetection {
             return;
         }
 
-        const scrollY = window.scrollY;
-        const windowHeight = window.innerHeight;
-        const documentHeight = document.body.offsetHeight;
-        
-        // 检查是否接近页面底部
-        if (scrollY + windowHeight >= documentHeight - this.scrollThreshold) {
-            this.loadMorePosts();
-        }
+        this.loadMorePosts();
+        console.log('加载更多帖子');
     }
 
     /**
@@ -245,6 +267,25 @@ class ScrollDetection {
                     postElement.style.opacity = '1';
                     postElement.style.transform = 'translateY(0)';
                 });
+
+                // 观察最后一个帖子
+                if (index === posts.length - 1) {
+                  // 等待DOM更新后再观察
+                  requestAnimationFrame(() => {
+                    const lastPost = container.lastElementChild;
+                    if (lastPost) {
+                      if (this.observer) {
+                        this.observer.unobserve(lastPost);
+                      }
+                      if (this.observer) {
+                        this.observer.observe(lastPost);
+                      }
+                      console.log('已观察最后一个帖子:', lastPost);
+                      console.log('观察目标ID:', lastPost.querySelector('.post-id').textContent);
+                      console.log('观察目标位置:', lastPost.getBoundingClientRect());
+                    }
+                  });
+                }
             }, index * 150);
         });
 
@@ -419,21 +460,20 @@ class ScrollDetection {
      * 切换自动加载功能
      */
     toggleAutoLoad() {
-        this.autoLoadEnabled = !this.autoLoadEnabled;
-        const button = document.getElementById('autoLoadText');
-        if (button) {
-            button.textContent = `🔄 自动加载: ${this.autoLoadEnabled ? '开启' : '关闭'}`;
-        }
-        
-        const controlBtn = button?.closest('.control-btn');
-        if (controlBtn) {
-            if (this.autoLoadEnabled) {
-                controlBtn.classList.add('active');
-            } else {
-                controlBtn.classList.remove('active');
-            }
-        }
+    this.autoLoadEnabled = !this.autoLoadEnabled;
+    const button = document.getElementById('autoLoadText');
+    if (button) {
+        button.textContent = `🔄 自动加载: ${this.autoLoadEnabled ? '开启' : '关闭'}`;
     }
+    
+    const controlBtn = button?.closest('.control-btn');
+    if (controlBtn) {
+        controlBtn.classList.toggle('active', this.autoLoadEnabled);
+    }
+    
+    // 强制更新滚动信息
+    this.updateScrollInfo();
+}
 
     /**
      * 触发加载事件
@@ -544,14 +584,18 @@ function clearPosts() {
  * 作者: 岑小刚
  */
 function scrollToTop() {
-    if (scrollDetector) {
-        scrollDetector.scrollToTop();
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // 创建滚动检测实例
 document.addEventListener('DOMContentLoaded', function() {
     scrollDetector = new ScrollDetection();
+    
+    // 绑定回到顶部按钮点击事件
+    const backToTopBtn = document.getElementById('backToTop');
+    if (backToTopBtn) {
+        backToTopBtn.addEventListener('click', () => scrollDetector.scrollToTop());
+    }
     
     // 监听帖子加载事件
     document.addEventListener('postsLoaded', function(event) {

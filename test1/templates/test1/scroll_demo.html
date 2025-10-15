@@ -333,5 +333,27 @@
 
     {% load static %}
     <script src="{% static 'js/scroll_detection.js' %}"></script>
+    <script>
+        // 初始化滚动检测器
+        if (!window.scrollDetector) { window.scrollDetector = new ScrollDetection(); }
+        // 确保最后一个帖子被正确观察
+        function observeLastPost() {
+    const lastPost = document.querySelector('.post:last-child');
+    if (!scrollDetector.observer) {
+        console.error('IntersectionObserver 未初始化');
+        return;
+    }
+    if (lastPost) {
+        scrollDetector.observer.observe(lastPost);
+        console.log('观察到最后一个帖子:', lastPost.querySelector('.post-id').textContent);
+    } else {
+        console.warn('未找到最后一个帖子元素，无法观察');
+    }
+}
+        // 初始加载后观察
+        document.addEventListener('DOMContentLoaded', observeLastPost);
+        // 加载新帖子后重新观察
+        document.addEventListener('postsLoaded', observeLastPost);
+    </script>
 </body>
 </html>
